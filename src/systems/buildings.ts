@@ -166,7 +166,11 @@ export async function buildFacadeBatch(
       for (const t of tracked) {
         const d2 = t.center.distanceToSquared(eye);
         let gid = t.ladder[0].gid;
-        for (const step of t.ladder) if (d2 >= step.d2 * b2) gid = step.gid;
+        // The quarter-size wet reflection needs just one mesh per building variant.
+        // Keep distance culling for props even when selecting the coarsest geometry.
+        for (const step of t.ladder) {
+          if ((mirror && step.gid !== HIDDEN) || d2 >= step.d2 * b2) gid = step.gid;
+        }
         if (gid === HIDDEN || !visible(t.center, t.radius)) continue;
         push(gid, t.matrix);
       }

@@ -15,9 +15,9 @@ export class Clock {
     return this.frozenAt !== null;
   }
 
-  /** Advance to the current time (no-op when frozen) and return it in seconds. */
-  tick(): number {
-    this.uniform.value = this.frozenAt ?? (performance.now() - this.start) / 1000;
+  /** Advance to the current or supplied simulation time in seconds (no-op when frozen). */
+  tick(time?: number): number {
+    this.uniform.value = this.frozenAt ?? time ?? (performance.now() - this.start) / 1000;
     return this.uniform.value;
   }
 

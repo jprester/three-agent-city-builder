@@ -1971,3 +1971,19 @@ post-rail joints like the guardrail), 144 tests, shots:all night and day (35 eac
 - Cost: A/B perf (5 views, back to back) within noise on GPU; draw calls and programs unchanged;
   JS heap ~+8 MB because every facade geometry carries the new attribute (to trim: only
   allocate it on walker geometry).
+
+## Sign hardware and wet reflections (2026-12-13)
+
+Compared canyon, storefront, fly-0, rooftops, aerial, skyline-hero and monorail-platform
+with the prior night shots at 1280×720. The canyon keeps its vertical sign streaks, nearby
+lantern fittings and dark board edges. The biggest change is in storefront, where the left
+lane's pale reflection spreads farther across the wet pavement. The closed shutters, bright
+blank shop windows and repeated umbrellas still weaken the foreground. Roof signs keep their
+supports. Distant lamps can disappear together at the lantern row cutoff.
+
+- Canyon fell from 246 to 232 draws and 2,511,095 to 1,847,799 triangles. The reflection
+  alone fell from 93 to 80 draws and 990,325 to 613,129 triangles. All seven shots averaged 16.7 ms.
+- The 751-sample flythrough peaks fell from 250 to 234 draws, 2,528,405 to 1,865,317 triangles
+  and 24 to 23 programs on high. Low peaked at 135 draws, 822,743 triangles and 20 programs.
+- Five-view perf reported 12.38–13.13 ms fast GPU, 0% late and up to 844 MB GPU process.
+  Timing changes were small and mixed, including storefront moving from 12.10 to 12.54 ms.

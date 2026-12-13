@@ -55,12 +55,18 @@ declare global {
     __STATS?: SceneStats;
     /** Test hook: hold the completed frame during slow software screenshot capture. */
     __PAUSE_RENDER?: () => void;
+    /** Dev-only Playwright sweep. Each draw advances the shared clock by a fixed step. */
+    __FLYTHROUGH_SCAN?: {
+      step: number;
+      samples: (Pick<SceneStats, 'calls' | 'triangles' | 'programs'> & { time: number })[];
+      done: boolean;
+    };
   }
 }
 
 /** Frames rendered before the scene counts as ready (lets async shader compiles settle). */
 const READY_FRAME = 3;
-/** LOD switch distances in the reflection pass, relative to the main view. */
+/** Range of small props and vehicles in the reflection, relative to the main view. */
 const REFLECTION_LOD_BIAS = 0.25;
 
 async function main() {
@@ -169,19 +175,20 @@ async function main() {
   const signUni = signUniforms(signArt, clock.uniform);
   // Signs stay lit by day, dimmer against it.
   if (day) signUni.uSignGain.value = 0.6;
-  if (layout) {
-    const signs = createSigns(layout, signUni);
-    if (signs) {
-      scene.add(signs.mesh);
-      if (signs.brackets) scene.add(signs.brackets);
-      if (signs.brackets && !quality.reflectBuildings) unreflected.push(signs.brackets);
-      if (signs.floods) scene.add(signs.floods);
-      if (signs.lanterns) scene.add(signs.lanterns);
-      if (signs.holo) scene.add(signs.holo);
-      signMap = createSignLightMap(layout, signs.lights);
-      facadeUniforms.uSignMap.value = signMap;
-      groundUniforms.uSignMap.value = signMap;
+  const signs = layout && createSigns(layout, signUni);
+  if (layout && signs) {
+    scene.add(signs.mesh);
+    if (signs.brackets) {
+      scene.add(signs.brackets);
+      // The wet surface resolves the luminous faces, not their narrow metal frames.
+      unreflected.push(signs.brackets);
     }
+    if (signs.floods) scene.add(signs.floods);
+    if (signs.lanterns) scene.add(signs.lanterns);
+    if (signs.holo) scene.add(signs.holo);
+    signMap = createSignLightMap(layout, signs.lights);
+    facadeUniforms.uSignMap.value = signMap;
+    groundUniforms.uSignMap.value = signMap;
   }
   const streets = createStreets(layout, groundUniforms);
   scene.add(streets);
@@ -275,6 +282,8 @@ async function main() {
     document.body.appendChild(button);
   }
   window.__PAUSE_RENDER = () => renderer.setAnimationLoop(null);
+  const scan = import.meta.env.DEV && navigator.webdriver && cameraParam === 'flythrough' && path
+    ? window.__FLYTHROUGH_SCAN : undefined;
   let frames = 0;
   let last = clock.time;
   let lastReal = performance.now();
@@ -283,7 +292,7 @@ async function main() {
     // same cap holds on 60, 75, 90, 120 and 144 Hz displays instead of quantising to them.
     const t = performance.now();
     if (!frameCap.shouldDraw(t)) return;
-    const now = clock.tick();
+    const now = clock.tick(scan ? frames * scan.step : undefined);
     const delta = now - last;
     last = now;
     const real = performance.now();
@@ -306,13 +315,21 @@ async function main() {
     }
     audio.update({ time: now, camera, day, rain: day ? 0 : n.rain, cars: groundUniforms.uCars.value, flyers: vehicles?.flyers });
     renderer.info.reset();
-    // The reflection is half resolution and smeared: simplified buildings from 1/4 the distance.
-    facadeLod?.update(camera, REFLECTION_LOD_BIAS * quality.lodDistanceScale, true);
+    signs?.updateDetail(camera.position, quality.lodDistanceScale);
+    if (quality.reflectBuildings) facadeLod?.update(camera, REFLECTION_LOD_BIAS * quality.lodDistanceScale, true);
     reflection.update(renderer, scene, camera, unreflected);
     const reflCalls = renderer.info.render.calls, reflTris = renderer.info.render.triangles;
     facadeLod?.update(camera, quality.lodDistanceScale);
     post.composer.render(delta);
     debug?.update();
+    if (scan && path) {
+      const { render, programs } = renderer.info;
+      scan.samples.push({ time: now, calls: render.calls, triangles: render.triangles, programs: programs?.length ?? 0 });
+      if (now >= path.duration) {
+        scan.done = true;
+        renderer.setAnimationLoop(null);
+      }
+    }
     if (++frames === READY_FRAME) {
       const { info } = renderer;
       window.__STATS = {

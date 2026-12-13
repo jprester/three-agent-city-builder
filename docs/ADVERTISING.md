@@ -96,9 +96,12 @@ Per street frontage (`hero` dense, `core` sparse, the island's ring, avenues and
   times the catalog gain (photo boards are dimmed at pack time like an LED screen: gain ×
   min(1, (0.12 / mean linear luminance)^0.7), so a white-sky campaign doesn't bloom into a slab); tower campaigns get ×1.8 and everything is ×0.6 by day. A few neon
   boards (12 %) and the odd lightbox (3 %) flicker like a failing tube.
-- **Crown lettering:** additive planes with no board.
-- **Hardware:** case lips, blade arms, column rails, roof posts and floodlight arms are one more
-  instanced draw; the lamp heads are a third.
+- **Crown lettering** uses a single double-sided additive pass.
+- **Hardware** shares one instanced draw. Roof supports remain visible at every distance.
+  At high quality the renderer drops street sign hardware beyond 240 m and lantern rows
+  (including caps and cords) beyond 380 m. Medium and low scale these ranges to 75% and 50%.
+  The ground reflection keeps the lit boards, lettering, lantern bodies and floodlight heads
+  and skips the metalwork. Each sign still contributes to the light map at every distance.
 - **Light map:** each sign's measured light colour feeds the sign light map (facades, wet streets).
 
 ## Street props and roof frames (2026-11-26)
