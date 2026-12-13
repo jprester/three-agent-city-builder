@@ -439,3 +439,4 @@ One line per decision: `YYYY-MM-DD | area | decision | reason`.
 - 2026-12-13 Use two spare room tiles for the arcade and bar and dress the side walls of the shop cards because most street views look along the glazing. The atlas dimensions stay fixed.
 - 2026-12-13 Use the existing night cycle for opening hours. Dim signs and lanterns at closure, and average panel spill over the cycle to avoid rebuilding the shared light map while moving.
 - 2026-12-13 Position the existing three nightlife loops at their tenants and fade them out over 16–40 m so many distant venues cannot overwhelm the local mix.
+- 2026-12-13 Set recessed storefront sills at 0.18 m and use solid trim on the riser. This clears the 0.15 m pavement after GLB quantization and keeps the room shader off the exposed step. Test the exported models against SIDEWALK_HEIGHT because the per-asset coplanar scan cannot see runtime paving.

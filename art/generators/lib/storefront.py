@@ -12,7 +12,9 @@ from lib.surface import facade_uv, surf
 def build_shopfront(mb, ctx, W, D, height, kinds):
     cw = ctx.facade["cells"]["podium"]["w"]
     jamb = ctx.p("shop_jamb", 0.3)
-    sill = ctx.p("shop_sill", 0.15)
+    # The sidewalk extends under the whole block at 0.15 m. Leave a small step
+    # so the exported sill stays clear even after GLB position quantization.
+    sill = ctx.p("shop_sill", 0.18)
     head = ctx.p("shop_head", 3.25)
     depth = ctx.p("shop_recess", 0.45)
     for side, (kind, fill, tint) in enumerate(kinds):
@@ -35,7 +37,10 @@ def build_shopfront(mb, ctx, W, D, height, kinds):
             if x1 <= x0:
                 wall(left, right, 0.0, height)
                 continue
-            wall(left, right, 0.0, sill)
+            # The podium shader starts its glazing at 0.15 m. Keep the exposed
+            # riser solid so it cannot show a strip of the room below the step.
+            if sill > 0:
+                mb.quad([(left, 0, 0), (right, 0, 0), (right, 0, sill), (left, 0, sill)], tm, xf, ts, uvf)
             wall(left, right, head, height)
             wall(left, x0, sill, head)
             wall(x1, right, sill, head)

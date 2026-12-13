@@ -2005,3 +2005,15 @@ slab_a night and tower_c daytime inspection sheets. The skyline silhouette is un
   1,865,317 and 822,743 triangles. Lantern instance colours raised programs to 24 and 21.
 - Five-view perf measured 12.46–12.94 ms fast GPU, 0% late and a peak GPU process of 849 MB.
   Venue placement and closing times were checked in code. The sound mix has not been auditioned.
+
+## Storefront thresholds, 2026-12-13
+
+The original slab_a sill cleared the sidewalk by just 0.01 mm, and two other variants
+sank into it. The fixed cameras missed the exact reported pattern. After rebuilding all 12
+slabs, clearance ranges from 27.7 to 32.2 mm. The new `?viewpoint=threshold&t=2` view
+shows a continuous narrow riser in daylight and rain. The pedestrian blocks the next
+shop, but the nearest threshold is clear. The slab_a inspection and all 36 Blender
+previews show the existing bay spacing and canopy profiles.
+
+Threshold took 219 draws at night and 215 by day. Canyon and storefront used 232 each,
+shops 199 and shops-late 198. All averaged 16.7 ms per frame.
