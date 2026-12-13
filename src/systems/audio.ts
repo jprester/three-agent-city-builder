@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lightningAt } from '../scene/lightning';
 import { trainAt, trainCars } from '../../art/layouts/lib/monorail.mjs';
 import type { Layout } from './layout';
+import { shopVenues, type Venue } from './storefronts';
 
 /**
  * City sound with the Web Audio API, all of it from audio files (public/audio/, from art/external/audio
@@ -15,8 +16,8 @@ import type { Layout } from './layout';
  *  - thunder: a near or far roll a few seconds after each lightning flash (src/scene/lightning.ts),
  *    the near one for short delays, louder the shorter the delay;
  *  - nightlife: where street-level shop signs crowd together (the hero avenue most of all), a
- *    crowd murmur and soft futuristic tones swell; around a dozen venues picked from the densest
- *    sign clusters play muffled club, bar or arcade sound, louder as you pass and panned toward
+ *    crowd murmur and soft futuristic tones swell. Open storefronts play muffled club, bar
+ *    or arcade sound, louder as you pass and panned toward
  *    them (clubs and bars mostly quiet by day). All of it fades out with height;
  *  - monorail: a running loop for each of the two trains, louder and higher pitched with its
  *    speed, by distance to its nearest car, panned toward it (a standing train only hums);
@@ -33,6 +34,8 @@ export interface AudioFrame {
   camera: THREE.Camera;
   /** ?light=day: clubs and bars mostly quiet. */
   day: boolean;
+  /** Same night phase in hundredths as the signs, -1 by day. */
+  shopTime: number;
   /** Rain strength 0..1 (src/scene/night.ts). */
   rain: number;
   /** Nearest road cars: x, z, heading sin, cos (length 2 = braking; zero = none). */
@@ -62,21 +65,18 @@ const MIX = {
 };
 /** Seconds between far sirens (random in this range). */
 const SIREN_GAP = [50, 140];
-/** Venue kinds, assigned in turn to the densest sign clusters; each is one loop in public/audio/. */
-const VENUES = ['club', 'bar', 'arcade'] as const;
-type Venue = (typeof VENUES)[number];
-/** Nightlife field: σ of the sign-density blur, its grid cell (m), venue count and spacing (m). */
-const NIGHTLIFE = { sigma: 40, cell: 20, venues: 12, spacing: 55, from: 0.45, full: 0.95 };
+/** One shared stereo loop per kind, weighted by the nearby open doors. */
+const VENUES: Venue[] = ['club', 'bar', 'arcade'];
+const NIGHTLIFE = { sigma: 40, cell: 20, from: 0.45, full: 0.95 };
 
-/**
- * Street-level sign density on a grid, normalised to its peak, plus the venue spots: the
- * densest signs at least `spacing` apart, kinds in turn. Deterministic for a layout.
- */
+/** Street-level sign density for the crowd, plus actual tenants for local sound. */
 function nightlifeOf(layout: Layout | null) {
   const pts = (layout?.signs ?? [])
     .filter((s) => (s.zone ?? 'street') === 'street' && s.position[1] < 20)
     .map((s) => [s.position[0], s.position[2]] as const);
-  if (!pts.length) return null;
+  if (!layout) return null;
+  const venues = shopVenues([...layout.instances, ...(layout.fringe ?? [])]);
+  if (!pts.length) return { venues, at: () => 0 };
   const { sigma, cell } = NIGHTLIFE;
   const reach = 3 * sigma;
   const x0 = Math.min(...pts.map((p) => p[0])) - reach, z0 = Math.min(...pts.map((p) => p[1])) - reach;
@@ -106,13 +106,6 @@ function nightlifeOf(layout: Layout | null) {
     const tx = fx - i, tz = fz - j, k = j * nx + i;
     return (grid[k] * (1 - tx) + grid[k + 1] * tx) * (1 - tz) + (grid[k + nx] * (1 - tx) + grid[k + nx + 1] * tx) * tz;
   };
-  const venues: { x: number; z: number; kind: Venue }[] = [];
-  const ranked = pts.map(([x, z]) => ({ x, z, d: density(x, z) })).sort((a, b) => b.d - a.d);
-  for (const p of ranked) {
-    if (venues.length >= NIGHTLIFE.venues) break;
-    if (venues.some((v) => Math.hypot(v.x - p.x, v.z - p.z) < NIGHTLIFE.spacing)) continue;
-    venues.push({ x: p.x, z: p.z, kind: VENUES[venues.length % VENUES.length] });
-  }
   return { at, venues };
 }
 /** Crossfade between consecutive ambience clips, and between score tracks, seconds. */
@@ -342,9 +335,11 @@ export function createCityAudio(layout: Layout | null, opts: { music?: boolean }
       for (const kind of VENUES) {
         let lv = 0, pn = 0;
         for (const v of nightlife?.venues ?? []) {
-          if (v.kind !== kind) continue;
-          const d = Math.hypot(v.x - eye.x, v.z - eye.z, height);
-          const w = 1 / (1 + (d / 8) ** 2);        // ~0.7 at the door, -17 dB at 20 m
+          if (v.kind !== kind || f.shopTime >= v.closes) continue;
+          const d2 = (v.x - eye.x) ** 2 + (v.z - eye.z) ** 2 + height ** 2;
+          if (d2 >= 40 ** 2) continue;
+          // Fade by the next block so distant shops cannot add up to a city-wide loop.
+          const w = (1 - THREE.MathUtils.smoothstep(Math.sqrt(d2), 16, 40)) / (1 + d2 / 64);
           lv += w; pn += w * panOf(v.x, v.z);
         }
         const dayQuiet = f.day && kind !== 'arcade' ? 0.25 : 1;

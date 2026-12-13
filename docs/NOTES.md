@@ -1971,3 +1971,66 @@ post-rail joints like the guardrail), 144 tests, shots:all night and day (35 eac
 - Cost: A/B perf (5 views, back to back) within noise on GPU; draw calls and programs unchanged;
   JS heap ~+8 MB because every facade geometry carries the new attribute (to trim: only
   allocate it on walker geometry).
+
+## Sign hardware and wet reflections (2026-12-13)
+
+Compared canyon, storefront, fly-0, rooftops, aerial, skyline-hero and monorail-platform
+with the prior night shots at 1280×720. The canyon keeps its vertical sign streaks, nearby
+lantern fittings and dark board edges. The biggest change is in storefront, where the left
+lane's pale reflection spreads farther across the wet pavement. The closed shutters, bright
+blank shop windows and repeated umbrellas still weaken the foreground. Roof signs keep their
+supports. Distant lamps can disappear together at the lantern row cutoff.
+
+- Canyon fell from 246 to 232 draws and 2,511,095 to 1,847,799 triangles. The reflection
+  alone fell from 93 to 80 draws and 990,325 to 613,129 triangles. All seven shots averaged 16.7 ms.
+- The 751-sample flythrough peaks fell from 250 to 234 draws, 2,528,405 to 1,865,317 triangles
+  and 24 to 23 programs on high. Low peaked at 135 draws, 822,743 triangles and 20 programs.
+- Five-view perf reported 12.38–13.13 ms fast GPU, 0% late and up to 844 MB GPU process.
+  Timing changes were small and mixed, including storefront moving from 12.10 to 12.54 ms.
+
+## Storefronts, 2026-12-13
+
+At `shops` the cool cabinets sit beneath the blue game sign. The restaurant has warm
+counters under its red fascia. At `shops-late` the arcade and pharmacy have shutters down
+and the restaurant is still lit. From `storefront` the menu panels now break up the blank
+walls, though their spacing repeats too evenly and adjacent bays can duplicate a counter.
+The daytime rooms read dark under the canopy. The passing car obscures the bottoms of the
+windows in the early shot. Checked canyon, fly-0, aerial and skyline-hero as well as the
+slab_a night and tower_c daytime inspection sheets. The skyline silhouette is unchanged.
+
+- Night shots averaged 16.7 ms. Shops used 199 calls, shops-late 198, canyon and storefront
+  232 each, fly-0 230, aerial 185 and skyline-hero 190. Daytime shops and storefront used
+  195 and 228 calls respectively, both at 16.7 ms.
+- The high and low flythroughs retained their previous peaks of 234 and 135 calls and
+  1,865,317 and 822,743 triangles. Lantern instance colours raised programs to 24 and 21.
+- Five-view perf measured 12.46–12.94 ms fast GPU, 0% late and a peak GPU process of 849 MB.
+  Venue placement and closing times were checked in code. The sound mix has not been auditioned.
+
+## Storefront thresholds, 2026-12-13
+
+The original slab_a sill cleared the sidewalk by just 0.01 mm, and two other variants
+sank into it. The fixed cameras missed the exact reported pattern. After rebuilding all 12
+slabs, clearance ranges from 27.7 to 32.2 mm. The new `?viewpoint=threshold&t=2` view
+shows a continuous narrow riser in daylight and rain. The pedestrian blocks the next
+shop, but the nearest threshold is clear. The slab_a inspection and all 36 Blender
+previews show the existing bay spacing and canopy profiles.
+
+Threshold took 219 draws at night and 215 by day. Canyon and storefront used 232 each,
+shops 199 and shops-late 198. All averaged 16.7 ms per frame.
+
+## Kiosk scale, 2026-12-13
+
+Reproduced the reported half-room beside a shutter at `?viewpoint=kiosk&t=12`. The two
+kiosk sizes now show a single counter, a till and two or three shallow shelves. The side
+view (`?viewpoint=kiosk-side&t=12`) shows the return wall hiding the ends of the racks.
+The first revision exposed umbrellas cutting through the shelf stock. The new routes
+clear the back wall. The cartons remain boxy, the labels are plain bands and the small
+stall is quite dark in the daytime shade. Checked both sets of Blender previews, front
+and corner inspection sheets, day and night close-ups, threshold, storefront and canyon.
+
+- Kiosk and side view used 201 and 153 draws at night, 197 and 149 by day. Threshold
+  used 219, storefront and canyon 232 each. All averaged 16.7 ms. The two night kiosk
+  shots each gained 29,240 triangles across both passes with no extra draws or programs.
+- Five-view perf reported 12.27–12.77 ms fast GPU, 0% late frames and up to 847 MB GPU
+  process. Flythrough peaks were 234 draws and 1,894,941 triangles on high and 135
+  draws and 837,363 triangles on low.

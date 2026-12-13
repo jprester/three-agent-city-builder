@@ -158,9 +158,12 @@ export function createSignPlacer({ S, seed, assets, art, hitsBridge }) {
     const maxShops = Math.max(1, Math.min(cfg.shops[1], Math.floor((2 * hu) / cfg.shopWidth)));
     const nShops = Math.min(maxShops, cfg.shops[0] + Math.floor(rng() * (cfg.shops[1] - cfg.shops[0] + 1)));
     const shopW = (2 * hu) / nShops;
+    // Keep occupancy independent of whether the sign survives the clash pass.
+    inst.shops = Array(nShops).fill(null);
     for (let j = 0; j < nShops; j++) {
       const o = pick(zh ? pools.hk : pools.shops, taken);
       if (!o) break;
+      inst.shops[j] = o.owner;
       const c = -hu + (j + 0.5) * shopW;
       if (!zh && o.f.fascia !== undefined) {
         // Fascia: stands on the canopy's front edge (or on the wall over the shop window).
@@ -331,10 +334,12 @@ export function createSignPlacer({ S, seed, assets, art, hitsBridge }) {
       const nShops = Math.max(1, Math.min(4, Math.floor((2 * hu - 2) / 8)));
       const shopW = (2 * hu - 2) / nShops;
       const taken = new Set();
+      inst.shops = Array(nShops).fill(null);
       for (let j = 0; j < nShops; j++) {
         if (rng() < 0.25) continue;   // a lobby or an empty unit
         const o = pick(pools.fascias, taken);
         if (!o) break;
+        inst.shops[j] = o.owner;
         const sz = fit(art[o.f.fascia].aspect, shopW - 1.2, Math.min(Z.fascia, band[1] - band[0]));
         const c = -hu + 1 + (j + 0.5) * shopW;
         signs.push({

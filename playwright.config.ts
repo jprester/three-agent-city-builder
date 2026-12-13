@@ -16,6 +16,14 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}` },
   projects: [
     {
+      name: 'flythrough',
+      testMatch: '**/flythrough/*.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 },
+        deviceScaleFactor: 1, launchOptions: { args: GPU },
+      },
+    },
+    {
       name: 'chromium',
       testMatch: '**/visual/*.spec.ts',
       use: {

@@ -23,6 +23,8 @@ export interface LayoutInstance {
   h?: number;
   /** Footprint half-extents [along local x, along local z] after scaling. */
   fp?: Vec2;
+  /** Ground-floor units from left to right on the street face. Null is an unlet unit. */
+  shops?: (string | null)[];
 }
 
 export interface LayoutRoad {

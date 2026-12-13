@@ -64,6 +64,22 @@ describe.each([def.seed, 1, 777])('city layout, seed %i', (seed) => {
     expect(bad.slice(0, 10)).toEqual([]);
   });
 
+  it('keeps walkers and their offset umbrella canopies out of kiosks', async () => {
+    const L = await get();
+    const kiosks = L.props!.filter((p) => p.asset.startsWith('props/kiosk_')).map(box);
+    expect(kiosks.length).toBeGreaterThan(0);
+    const crossings = [];
+    for (const { points } of L.walkways!) {
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        // Radius 0.55 m plus the distance from the walker to the umbrella centre.
+        const path = G.obb(G.lerp(a, b, 0.5), G.norm(G.sub(b, a)), G.dist(a, b) / 2, 0.7);
+        for (const kiosk of kiosks) if (G.obbOverlap(kiosk, path, 0)) crossings.push(kiosk.c);
+      }
+    }
+    expect(crossings).toEqual([]);
+  });
+
   it('parks deliveries off traffic lanes and clear of buildings, props and lamps', async () => {
     const L = await get(), parked = L.parked ?? [];
     expect(parked.length).toBeGreaterThan(0);
@@ -257,6 +273,18 @@ describe.each([def.seed, 1, 777])('city layout, seed %i', (seed) => {
     const shafts = L.signs!.filter((s) => s.zone === 'shaft');
     const low = shafts.filter((s) => s.position[1] + s.size[1] / 2 <= L.instances[s.building].h! * 0.5 + 0.01);
     expect(low.length / shafts.length).toBeGreaterThan(0.7);
+  });
+
+  it('retains the tenant behind every ground-floor sign, including island frontages', async () => {
+    const L = await get();
+    const buildings = [...L.instances, ...(L.fringe ?? [])];
+    const signs = L.signs!.filter((s) => s.floor === 1);
+    expect(signs.length).toBeGreaterThan(0);
+    expect(signs.filter((s) => !s.owner || !buildings[s.building].shops?.includes(s.owner))).toEqual([]);
+    expect(buildings.filter((b) => (b.shops?.length ?? 0) > 4)).toEqual([]);
+    // A clash may remove the last sign without evicting the business.
+    const signed = new Set(signs.map((s) => `${s.building}/${s.owner}`));
+    expect(buildings.some((b, i) => b.shops?.some((owner) => owner && !signed.has(`${i}/${owner}`)))).toBe(true);
   });
 
   it('gives every sign an owner and puts it in its place (tenants at their floor, brands up high)', async () => {

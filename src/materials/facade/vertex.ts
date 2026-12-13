@@ -6,6 +6,10 @@ uniform float uSeed;
 // Facade module (lib.mesh MeshBuilder module): the band a face belongs to, in meters before
 // the layout's scale, which must hold whole cells (floors and bays). 0: no module.
 attribute vec3 face;
+attribute vec4 aShops;
+flat varying vec4 vShops;
+flat varying float vShopWidth;
+flat varying float vShopSide;
 // Walk-cycle body part (lib.mesh MeshBuilder limb, props/walker): pivot height, pivot forward,
 // code (|code| 1 thigh, 2 + hip/10 shin, 3 arm; sign = gait side). 0: rigid.
 attribute vec3 limb;
@@ -41,6 +45,12 @@ float fSu = fAlongX ? fScale.x : fScale.z;
 float fSv = abs(normal.y) > 0.7 ? (fAlongX ? fScale.z : fScale.x) : fScale.y;
 vFacadeUv = vec2(uv.x * fSu, (1.0 - uv.y) * fSv);   // glTF stores 1 - v
 vFace = vec3(face.xy * vec2(fSu, fSv), face.z);
+// The +Z street face receives tenant data; the ±X side walls receive it too, to continue
+// the corner units round the corner. On rounded corners the facade module spans the
+// perimeter, so recover the front width from its left UV origin.
+vShopSide = normal.z > 0.99 ? 0.0 : normal.x > 0.99 ? 1.0 : normal.x < -0.99 ? -1.0 : 2.0;
+vShops = vShopSide < 1.5 && aShops.x != 0.0 ? aShops : vec4(0.0);
+vShopWidth = 2.0 * (uv.x - position.x) * fScale.x;
 vSurf = color.rgb;
 vRawUv = vec2(uv.x, 1.0 - uv.y);
 vInstSeed = fract(sin(dot(fInst[3].xz, vec2(12.9898, 78.233)) + uSeed * 0.0137) * 43758.5453);

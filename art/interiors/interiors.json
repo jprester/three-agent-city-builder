@@ -177,6 +177,16 @@
         {
           "kind": "repair",
           "seed": 9305
+        },
+        {
+          "kind": "arcade",
+          "seed": 9306,
+          "params": { "shop_light_energy": 34, "shop_tube_strength": 1.8 }
+        },
+        {
+          "kind": "bar",
+          "seed": 9307,
+          "params": { "shop_light_energy": 52, "shop_tube_strength": 2.4 }
         }
       ]
     }

@@ -13,7 +13,7 @@ export interface QualityPreset {
   minPixelRatio: number;
   /** Planar reflection resolution as a fraction of the canvas. */
   reflectionScale: number;
-  /** Buildings, bridges and sign hardware in the ground reflection (signs and sky always). */
+  /** Buildings and bridges in the ground reflection (lit signs and sky always). */
   reflectBuildings: boolean;
   bloomLevels: number;
   /** SMAA anti-aliasing pass. */

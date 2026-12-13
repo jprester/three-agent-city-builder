@@ -9,15 +9,15 @@ brief and its phases are in `docs/PLAN.md`.
 ## First run
 
 ```bash
-git init
-npm install
+npm ci
 npx playwright install chromium
-npm run assets        # first run pins your Blender version in pipeline.config.json
 npm run dev           # http://localhost:5173
+npm run assets        # rebuild changed models and layouts with the pinned Blender version
 npm test              # unit tests (vitest)
 npm run shots        # ~15 s smoke test on the real GPU: 3 viewpoints, errors/blank/budgets/frame time
 npm run shots:all    # the same for every viewpoint (~1 min)
 npm run smoke        # every viewpoint, no screenshots: browser errors and scene budgets (~1 min)
+npm run flythrough:check  # sample the full loop at high and low quality (~30 s)
 npm run perf         # GPU/CPU ms per frame and GPU memory at 1440x900@2x (~40 s)
 npm run check        # typecheck, budgets, z-fighting scan, facade modules; must pass before a commit
 ```
@@ -39,9 +39,13 @@ committed, like the GLBs.
 - **Monorail.** A straight suspended line over an arterial's median with two stations (one in
   the old core, one toward the tower district), trains that run and stop at both, textured
   structural steel and concrete decks (`art/defs/props/monorail_*`).
-- **Streets.** Traffic, pedestrians on the sidewalks, typeset shop signs and illustrated
+- **Streets.** Traffic, pedestrians on the sidewalks, tenant-specific shop signs and illustrated
   advertising (below), and the cinematic flythrough.
-- **Sound.** Procedural city sound (rain, hum, tyre hiss, thunder, crossing chirps). It starts
+- **Storefronts.** Compare `?viewpoint=shops&t=12` with `?viewpoint=shops&t=600`. The arcade
+  shutters and its sign dims while the restaurant next door stays open. Use `&light=day`
+  for daytime. Run `SHOTS=shops,shops-late npm run shots` to capture both night views.
+- **Sound.** Recorded and generated tracks follow the rain, traffic, trains, lightning and
+  nearby open bars, clubs and arcades. Sound starts
   muted because browsers need a gesture: press `M` or the Sound button.
 - **Frame cap.** 60 fps by default. `F` or the fps button toggles 60/30 and the browser
   remembers the choice; `?fps=` sets it (`0` uncapped). Automated runs ignore the remembered value.
@@ -63,10 +67,8 @@ dev app (`[` `]` change facade, `O` overlay, `V` view).
 
 ## Advertising
 
-`npm run signs` rebuilds typeset shop signs, illustrated campaign atlases and their
-layout references. It requires Python 3 with Pillow; the full asset build uses it too.
-`npm run signs:designs` rebuilds the typeset shop-sign designs (real trade words in bundled
-fonts, no images) from `art/signs/designs.def.json`.
+`npm run signs` packs shop signs and campaign artwork from `art/signs/signs.def.json`
+and the committed source images, then rebuilds textures and layouts.
 See [the advertising guide](docs/ADVERTISING.md) for copy, artwork, fonts and emission masks.
 
 ## URL parameters
@@ -83,6 +85,7 @@ See [the advertising guide](docs/ADVERTISING.md) for copy, artwork, fonts and em
 | `?quality=low\|med\|high` | Quality preset (default `high`). |
 | `?fps=<n>` | Frame cap (default 60, `0` uncapped). |
 | `?rain=0` | Turn the rain off. |
+| `?music=0` | Mute the score while retaining city sounds. |
 | `?inspect=<asset id>` | Inspect one asset under controlled light and cameras instead of the city. |
 | `?debug=1` | Show the debug GUI. |
 | `?dynres=0` | Disable automatic resolution changes during interactive viewing. |
@@ -104,6 +107,9 @@ records (`build/shots/city/info.json`) draw calls, triangles and frame time per 
 - `LIGHT=day npm run shots` shoots by day into `build/shots/city-day/`.
 - `npm run smoke` loads every viewpoint without screenshots and fails only on browser errors
   or scene budgets (`SMOKE=canyon,glass` picks some): the cheap gate.
+- `npm run flythrough:check` renders every quarter second of the default loop at 1280×720 on
+  high and low quality. It reports peak draw calls, triangles and programs with their timestamps
+  and checks the scene limits. Use `npm run perf` for real-time GPU measurements.
 
 Frame time is capped by vsync at 16.7 ms, so it shows drops below 60 fps, not headroom; for
 headroom run `npm run perf`, which times each frame on the GPU with WebGL timer queries at a
@@ -140,13 +146,14 @@ cannot enter buildings.
 |---|---|---|---|
 | Pixel ratio cap | 1 | 1.25 | 1.5 |
 | LOD distances | ×0.5 | ×0.75 | ×1 |
-| Ground reflection | signs + sky, ¼ res | everything, ¼ res | everything, ½ res |
+| Ground reflection | lit signs + sky, ¼ res | city, ¼ res | city, ¼ res |
 | Bloom levels / SMAA | 3 / off | 6 / on | 8 / on |
 | Rain streaks / traffic | 4k / 35 % | 9k / 65 % | 20k / 100 % |
 
 Buildings are drawn at up to three levels of detail: full detail, a simplified model beyond
 160 m, and a plain shell beyond 380 m (windows are shaded, so the shell still shows them).
-Street furniture is not drawn beyond 220 m. Facades use one instanced draw per visible
+Reflections use the coarsest available building models and omit metal sign hardware.
+Facades use one instanced draw per visible
 asset/LOD, with CPU culling per instance. This replaced BatchedMesh after its sub-draws
 caused excessive GPU memory use on ANGLE/Metal. The old 40-call measurements no longer apply.
 Current per-view counts are written to `build/shots/city/info.json` by the visual checks.
