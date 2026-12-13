@@ -259,6 +259,18 @@ describe.each([def.seed, 1, 777])('city layout, seed %i', (seed) => {
     expect(low.length / shafts.length).toBeGreaterThan(0.7);
   });
 
+  it('retains the tenant behind every ground-floor sign, including island frontages', async () => {
+    const L = await get();
+    const buildings = [...L.instances, ...(L.fringe ?? [])];
+    const signs = L.signs!.filter((s) => s.floor === 1);
+    expect(signs.length).toBeGreaterThan(0);
+    expect(signs.filter((s) => !s.owner || !buildings[s.building].shops?.includes(s.owner))).toEqual([]);
+    expect(buildings.filter((b) => (b.shops?.length ?? 0) > 4)).toEqual([]);
+    // A clash may remove the last sign without evicting the business.
+    const signed = new Set(signs.map((s) => `${s.building}/${s.owner}`));
+    expect(buildings.some((b, i) => b.shops?.some((owner) => owner && !signed.has(`${i}/${owner}`)))).toBe(true);
+  });
+
   it('gives every sign an owner and puts it in its place (tenants at their floor, brands up high)', async () => {
     const L = await get();
     const wrong = L.signs!.filter((s) => {

@@ -173,6 +173,8 @@ async function main() {
   const signArt = await loadSignArt(renderer, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   facadeUniforms.uScreens.value = signArt.screens;
   const signUni = signUniforms(signArt, clock.uniform);
+  signUni.uShopTime.value = day ? -1 : nightAt(clock.time).night * 100;
+  facadeUniforms.uNight.value = day ? 0 : nightAt(clock.time).night;
   // Signs stay lit by day, dimmer against it.
   if (day) signUni.uSignGain.value = 0.6;
   const signs = layout && createSigns(layout, signUni);
@@ -305,6 +307,7 @@ async function main() {
     if (rain) (rain.material as THREE.ShaderMaterial).uniforms.uViewportH.value = renderer.domElement.height;
     // Slow changes over the night: windows and shops switch off, rain comes in waves, fog breathes.
     const n = nightAt(now);
+    signUni.uShopTime.value = day ? -1 : n.night * 100;
     if (!day) {
       facadeUniforms.uNight.value = n.night;
       groundUniforms.uRain.value = n.rain;
@@ -313,7 +316,7 @@ async function main() {
     } else {
       groundUniforms.uRain.value = 0;
     }
-    audio.update({ time: now, camera, day, rain: day ? 0 : n.rain, cars: groundUniforms.uCars.value, flyers: vehicles?.flyers });
+    audio.update({ time: now, camera, day, shopTime: signUni.uShopTime.value, rain: day ? 0 : n.rain, cars: groundUniforms.uCars.value, flyers: vehicles?.flyers });
     renderer.info.reset();
     signs?.updateDetail(camera.position, quality.lodDistanceScale);
     if (quality.reflectBuildings) facadeLod?.update(camera, REFLECTION_LOD_BIAS * quality.lodDistanceScale, true);

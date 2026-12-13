@@ -1987,3 +1987,21 @@ supports. Distant lamps can disappear together at the lantern row cutoff.
   and 24 to 23 programs on high. Low peaked at 135 draws, 822,743 triangles and 20 programs.
 - Five-view perf reported 12.38–13.13 ms fast GPU, 0% late and up to 844 MB GPU process.
   Timing changes were small and mixed, including storefront moving from 12.10 to 12.54 ms.
+
+## Storefronts, 2026-12-13
+
+At `shops` the cool cabinets sit beneath the blue game sign. The restaurant has warm
+counters under its red fascia. At `shops-late` the arcade and pharmacy have shutters down
+and the restaurant is still lit. From `storefront` the menu panels now break up the blank
+walls, though their spacing repeats too evenly and adjacent bays can duplicate a counter.
+The daytime rooms read dark under the canopy. The passing car obscures the bottoms of the
+windows in the early shot. Checked canyon, fly-0, aerial and skyline-hero as well as the
+slab_a night and tower_c daytime inspection sheets. The skyline silhouette is unchanged.
+
+- Night shots averaged 16.7 ms. Shops used 199 calls, shops-late 198, canyon and storefront
+  232 each, fly-0 230, aerial 185 and skyline-hero 190. Daytime shops and storefront used
+  195 and 228 calls respectively, both at 16.7 ms.
+- The high and low flythroughs retained their previous peaks of 234 and 135 calls and
+  1,865,317 and 822,743 triangles. Lantern instance colours raised programs to 24 and 21.
+- Five-view perf measured 12.46–12.94 ms fast GPU, 0% late and a peak GPU process of 849 MB.
+  Venue placement and closing times were checked in code. The sound mix has not been auditioned.

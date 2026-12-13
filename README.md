@@ -41,7 +41,11 @@ committed, like the GLBs.
   structural steel and concrete decks (`art/defs/props/monorail_*`).
 - **Streets.** Traffic, pedestrians on the sidewalks, tenant-specific shop signs and illustrated
   advertising (below), and the cinematic flythrough.
-- **Sound.** Recorded and generated audio tracks follow the rain, traffic, trains and lightning. Sound starts
+- **Storefronts.** Compare `?viewpoint=shops&t=12` with `?viewpoint=shops&t=600`. The arcade
+  shutters and its sign dims while the restaurant next door stays open. Use `&light=day`
+  for daytime. Run `SHOTS=shops,shops-late npm run shots` to capture both night views.
+- **Sound.** Recorded and generated tracks follow the rain, traffic, trains, lightning and
+  nearby open bars, clubs and arcades. Sound starts
   muted because browsers need a gesture: press `M` or the Sound button.
 - **Frame cap.** 60 fps by default. `F` or the fps button toggles 60/30 and the browser
   remembers the choice; `?fps=` sets it (`0` uncapped). Automated runs ignore the remembered value.

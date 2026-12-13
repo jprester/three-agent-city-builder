@@ -23,6 +23,8 @@ uniform sampler2D uScreens;
 uniform samplerCube uGlassEnv;
 uniform float uGlassOn, uGlassGain;
 flat varying vec3 vFace;
+flat varying vec4 vShops;
+flat varying float vShopWidth;
 varying vec2 vFacadeUv;
 // Discrete face data and random seeds must not acquire interpolation rounding noise.
 flat varying vec3 vSurf;

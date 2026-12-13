@@ -112,7 +112,7 @@ Per street frontage (`hero` dense, `core` sparse, the island's ring, avenues and
 - **Lanterns:** businesses with `lantern` (ramen, gyoza, yakiniku, chuka, tachinomi, tendon) hang a
   row of 2–4 red paper lanterns under their canopy's front edge (`lantern`: 0.85 / 0.6). One sign
   per row (kind `lantern`, `count`); bodies are one MeshBasic draw of low-poly spheres (the same
-  shader program as the floodlight heads), caps and cords are boxes in the hardware draw, and each
+  geometry batch for lit and dimmed rows), caps and cords are boxes in the hardware draw, and each
   row feeds the sign light map.
 - **Rooftop lattice:** every rooftop board stands on exposed steel: columns behind the board down
   to the roof, girts, X-bracing in every bay, raking struts back to the roof and a catwalk with a
@@ -120,3 +120,25 @@ Per street frontage (`hero` dense, `core` sparse, the island's ring, avenues and
   adds no draw calls.
 - **Not built:** wall menu lightboxes. They need menu art (dish photos and prices) the library
   doesn't have; the standing signs fill that spot at the door.
+
+## Ground-floor tenants and opening hours
+
+The sign placer stores up to four owners in each building's `shops` array, ordered along
+local X on the street face. A null slot reserves a lobby or vacant bay. The layout records
+each tenant before checking sign overlaps, so a business can occupy a unit without a sign.
+Regenerate the layout with `npm run layouts` after changing those assignments.
+
+`src/systems/storefronts.ts` maps each business to a room type, closing range and optional
+sound. The building seed and slot select a room and closing point on the shared 20-minute
+night cycle. Zero closes at dusk, 100 is the deepest night and 101 stays open. The same
+threshold reopens the shop as the cycle reverses. Daylight opens all occupied units.
+Ground-floor panels, blades, standing signs and lanterns dim at closing. The sign light map
+uses average spill from the panels over the cycle. Nearby open venues contribute to the
+existing stereo loops, fading to silence at 40 m. Crowd ambience still follows sign density.
+
+The renderer assigns each front bay by its centre to keep shutters and glazing whole. The
+instance buffer stores one value per unit, with zero padding, -1 for a vacancy and
+`16 * closes + card + 1` for a tenant. The lowest four bits index up to 15 room cards.
+Unsigned side and rear walls retain the procedural mix. To add a room type, change
+`art/interiors/interiors.json` and `art/generators/interiors/rooms.py`, set the light in
+`src/materials/facade/constants.ts`, then run `npm run interiors` and `npm run textures`.

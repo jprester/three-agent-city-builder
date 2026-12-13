@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ART_ENTRIES } from '../../src/scene/signs/art';
 import { createSigns, signUniforms } from '../../src/scene/signs/signs';
-import type { LayoutSign } from '../../src/systems/layout';
+import { shopAt } from '../../src/systems/storefronts';
+import type { Layout, LayoutSign } from '../../src/systems/layout';
 
 function panel(x: number): LayoutSign {
   return {
@@ -36,6 +37,28 @@ describe('sign detail', () => {
     s.updateDetail(eye.setX(0), 1);
     expect(frames.visible).toBe(true);
     expect(frames.instanceMatrix.array.slice(0, half)).toEqual(original.slice(0, half));
+  });
+
+  it('dims the shop and all its lanterns together, leaving upper floors alone', () => {
+    const shop = { ...panel(0), floor: 1, owner: 'gyoza' };
+    const layout: Layout = {
+      name: 'test', version: 1, seed: 1, size: [1000, 800], blocks: [],
+      instances: [{ asset: 'test', position: [0, 0, 0], rotationY: 0, scale: 1, shops: [shop.owner] }],
+      signs: [shop, { ...shop, floor: 2 }, { ...shop, kind: 'lantern', count: 3 }],
+    };
+    const uniforms = signUniforms({ atlases: [], screens: new THREE.Texture() }, { value: 0 });
+    const signs = createSigns(layout, uniforms)!;
+    const params = signs.mesh.geometry.getAttribute('aParams');
+    const closes = shopAt(layout.instances[0], 0)!.closes;
+    expect(params.getZ(0)).toBe(closes);
+    expect(params.getZ(1)).toBe(101);
+    const eye = new THREE.Vector3();
+    for (const time of [closes - 1, closes, 100, -1]) {
+      uniforms.uShopTime.value = time;
+      signs.updateDetail(eye, 1);
+      const colors = signs.lanterns!.instanceColor!;
+      for (let i = 0; i < 3; i++) expect(colors.getX(i)).toBeCloseTo(time >= closes ? 0.12 : 1);
+    }
   });
 
   it('keeps roof supports at distance and scales lanterns and their caps together', () => {

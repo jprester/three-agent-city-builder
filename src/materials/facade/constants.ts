@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import facade from '../../../art/style/facade.json';
 import palette from '../../../art/style/palette.json';
+import rooms from '../../../art/interiors/interiors.json';
 import interiors from '../../../art/textures/interiors/interiors.json';
 import { GLASS_PROBE_Y } from '../../scene/environment-map';
 import { TOWER_FACADES, TOWER_ROOM_ROWS } from '../textures';
@@ -48,6 +49,19 @@ const roomBox = (s: { width: number; height: number; depth: number; camera: numb
 const tileList = (t: number[][]) => t.map(([x0, y0, x1, y1]) =>
   `vec4(${f(x0 / IA_W)}, ${f(1 - y1 / IA_H)}, ${f(x1 / IA_W)}, ${f(1 - y0 / IA_H)})`).join(', ');
 export const RES_SET = interiors.sets.residential, OFF_SET = interiors.sets.office, SHOP_SET = interiors.sets.shops;
+
+// Keep the lighting and unsigned side-street mix aligned when cards move in the atlas.
+const shopCards = rooms.sets.shops.cards;
+const shopLights = shopCards.map(({ kind }) => {
+  if (kind === 'arcade') return 'vec4(P_TV, 0.78)';
+  if (kind === 'bar') return 'vec4(P_AMBER, 0.86)';
+  if (kind === 'noodle') return 'vec4(P_TUNGSTEN, 0.62)';
+  return 'vec4(P_FLUORESCENT, 0.71)';
+});
+const sideCards = shopCards.flatMap(({ kind }, i) => {
+  const type = ['convenience', 'noodle', 'repair'].indexOf(kind);
+  return type < 0 ? [] : [`ivec2(${i}, ${type})`];
+});
 
 export const DEFINES = /* glsl */ `
 #define T_RES ${T.residential}
@@ -105,6 +119,9 @@ const vec3 P_HAZE = ${glslColor('haze')};
 const vec3 P_SKY = ${glslColor('sky')};
 const vec3 P_CYAN = ${glslColor('sign_cyan')};
 const vec3 P_AMBER = ${glslColor('sign_amber')};
+const vec4 SHOP_LIGHTS[${shopLights.length}] = vec4[${shopLights.length}](${shopLights.join(', ')});
+const int SIDE_COUNT = ${sideCards.length};
+const ivec2 SIDE_CARDS[SIDE_COUNT] = ivec2[SIDE_COUNT](${sideCards.join(', ')});
 const vec3 P_PAINT[4] = vec3[4](${glslColor('paint_mint')}, ${glslColor('paint_salmon')}, ${glslColor('paint_cream')}, ${glslColor('paint_blue')});
 // Car paints in CAR_PAINTS order (art/generators/vehicles/car.py); CAR_PICK weights the
 // random choice toward the white / black / grey / silver of a real street.

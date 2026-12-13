@@ -5,6 +5,7 @@ import { AssetLoader, getAsset } from '../assets/registry';
 import type { AssetMeta } from '../assets/types';
 import { instanceMatrix } from './instancing';
 import type { LayoutInstance } from './layout';
+import { shopCodes } from './storefronts';
 
 /** Attributes the facade material reads, and the glTF attribute each comes from; everything
  * else is dropped. `face`: the facade module (lib.mesh MeshBuilder), exported as `_FACE`;
@@ -85,6 +86,7 @@ export async function buildFacadeBatch(
   }
   for (const id of dynamic) capacity.set(id, (capacity.get(id) ?? 0) + 1);
   const meshes: THREE.InstancedMesh[] = [];
+  const shops: (THREE.InstancedBufferAttribute | undefined)[] = [];
   const gidOf = new Map<string, number>();
   for (const id of ids) {
     const mesh = new THREE.InstancedMesh(geometries.get(id)!, material, Math.max(1, capacity.get(id) ?? 1));
@@ -92,13 +94,19 @@ export async function buildFacadeBatch(
     mesh.frustumCulled = false;   // culled per instance on the CPU
     mesh.count = 0;
     mesh.name = id;
+    if (id.startsWith('buildings/')) {
+      const attr = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 4), 4);
+      attr.setUsage(THREE.DynamicDrawUsage);
+      mesh.geometry.setAttribute('aShops', attr);
+      shops[meshes.length] = attr;
+    }
     gidOf.set(id, meshes.length);
     meshes.push(mesh);
     group.add(mesh);
   }
 
   // Per instance: transform, bounding sphere (full-detail geometry) and its LOD ladder.
-  type Tracked = { matrix: THREE.Matrix4; center: THREE.Vector3; radius: number; ladder: { gid: number; d2: number }[] };
+  type Tracked = { matrix: THREE.Matrix4; center: THREE.Vector3; radius: number; ladder: { gid: number; d2: number }[]; shops: Float32Array | null };
   const tracked: Tracked[] = [];
   const sphereOf = (gid: number, matrix: THREE.Matrix4) => {
     const bs = meshes[gid].geometry.boundingSphere!;
@@ -112,7 +120,7 @@ export async function buildFacadeBatch(
     if (cull !== undefined) ladder.push({ gid: HIDDEN, d2: cull * cull });
     for (const inst of list) {
       const matrix = instanceMatrix(inst);
-      tracked.push({ matrix, ...sphereOf(gid, matrix), ladder });
+      tracked.push({ matrix, ...sphereOf(gid, matrix), ladder, shops: shopCodes(inst) });
     }
   }
   // Moving instances (vehicles): transforms set by their motion system every frame.
@@ -126,6 +134,14 @@ export async function buildFacadeBatch(
   const sphere = new THREE.Sphere();
   const moved = new THREE.Vector3();
   const counts = new Int32Array(meshes.length);
+  // Culling changes instance order for each pass. Move occupancy with the matrix,
+  // including explicit zeros for unsigned buildings that replace a previous tenant.
+  const empty = new Float32Array(4);
+  const push = (gid: number, matrix: THREE.Matrix4, codes: Float32Array | null = null) => {
+    const index = counts[gid]++;
+    meshes[gid].setMatrixAt(index, matrix);
+    shops[gid]?.array.set(codes ?? empty, index * 4);
+  };
   /** Draw each mesh's first counts[g] instances; upload only that range. */
   const commit = () => {
     for (let g = 0; g < meshes.length; g++) {
@@ -136,14 +152,20 @@ export async function buildFacadeBatch(
         mesh.instanceMatrix.clearUpdateRanges();
         mesh.instanceMatrix.addUpdateRange(0, counts[g] * 16);
         mesh.instanceMatrix.needsUpdate = true;
+        const attr = shops[g];
+        if (attr) {
+          attr.clearUpdateRanges();
+          attr.addUpdateRange(0, counts[g] * 4);
+          attr.needsUpdate = true;
+        }
       }
     }
   };
   const lod: FacadeLod = {
     showAll() {
       counts.fill(0);
-      for (const t of tracked) meshes[t.ladder[0].gid].setMatrixAt(counts[t.ladder[0].gid]++, t.matrix);
-      for (const v of moving) meshes[v.gid].setMatrixAt(counts[v.gid]++, v.matrix);
+      for (const t of tracked) push(t.ladder[0].gid, t.matrix, t.shops);
+      for (const v of moving) push(v.gid, v.matrix);
       commit();
     },
     update(camera, bias = 1, mirror = false) {
@@ -153,10 +175,6 @@ export async function buildFacadeBatch(
       frustum.setFromProjectionMatrix(projView);
       const b2 = bias * bias;
       counts.fill(0);
-      const push = (gid: number, matrix: THREE.Matrix4) => {
-        const mesh = meshes[gid];
-        mesh.setMatrixAt(counts[gid]++, matrix);
-      };
       const visible = (center: THREE.Vector3, radius: number) => {
         sphere.center.copy(center);
         if (mirror) sphere.center.y = -sphere.center.y;
@@ -172,7 +190,7 @@ export async function buildFacadeBatch(
           if ((mirror && step.gid !== HIDDEN) || d2 >= step.d2 * b2) gid = step.gid;
         }
         if (gid === HIDDEN || !visible(t.center, t.radius)) continue;
-        push(gid, t.matrix);
+        push(gid, t.matrix, t.shops);
       }
       // Vehicles drop out once they would be a few pixels: a 4.6 m car past ~600 m (× bias).
       for (const v of moving) {

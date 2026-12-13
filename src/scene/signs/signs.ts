@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import palette from '../../../art/style/palette.json';
 import { mulberry32 } from '../../../art/layouts/lib/rng.mjs';
 import type { Layout } from '../../systems/layout';
+import { shopAt } from '../../systems/storefronts';
 import { ART_ENTRIES, type SignArt } from './art';
 
 /** Emission multiplier for the big tower ads (zones shaft and billboard; human review 2026-09-28). */
@@ -10,6 +11,7 @@ const TOWER_AD_GAIN = 1.8;
 export interface SignUniforms {
   uTime: { value: number };
   uSignGain: { value: number };
+  uShopTime: { value: number };
   uArt0: { value: THREE.Texture | null };
   uArt1: { value: THREE.Texture | null };
   uArt2: { value: THREE.Texture | null };
@@ -18,7 +20,7 @@ export interface SignUniforms {
 
 export function signUniforms(art: SignArt, time: { value: number }): SignUniforms {
   return {
-    uTime: time, uSignGain: { value: 1 },
+    uTime: time, uSignGain: { value: 1 }, uShopTime: { value: 0 },
     uArt0: { value: art.atlases[0] }, uArt1: { value: art.atlases[1] },
     uArt2: { value: art.atlases[2] }, uArt3: { value: art.atlases[3] },
   };
@@ -55,6 +57,16 @@ export function createSigns(layout: Layout, uniforms: SignUniforms) {
   const signs = (layout.signs ?? []).filter((s) => ART_ENTRIES[s.art] !== undefined);
   if (!signs.length) return null;
   const lights: SignLight[] = [];
+  const buildings = [...layout.instances, ...(layout.fringe ?? [])];
+  const closingTime = (s: Sign) => {
+    const b = buildings[s.building];
+    if (s.floor !== 1 || !s.owner || !b?.shops) return 101;
+    return shopAt(b, b.shops.indexOf(s.owner))?.closes ?? 101;
+  };
+  // The shared spill texture is static. Weight each sign by the fraction of the
+  // cosine night cycle it trades for, keeping full spill in the daytime scene.
+  const spill = (closes: number) => uniforms.uShopTime.value < 0 || closes >= 100
+    ? 1 : 0.13 + 0.87 * Math.acos(1 - closes / 50) / Math.PI;
   const boxes = signs.filter((s) => !isHolo(s) && s.kind !== 'lantern');
   const holos = signs.filter(isHolo);
   const geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -71,16 +83,17 @@ export function createSigns(layout: Layout, uniforms: SignUniforms) {
     const e = ART_ENTRIES[s.art];
     rect.set(e.rect, i * 4);
     const neon = e.script === 'zh';
+    const closes = closingTime(s);
     lights.push({
       x: s.position[0], y: s.position[1], z: s.position[2],
       size: Math.max(s.size[0], s.size[1]), color: new THREE.Color(...e.color),
-      strength: neon ? 1 : e.brand ? 0.5 : 0.65,
+      strength: (neon ? 1 : e.brand ? 0.5 : 0.65) * spill(closes),
     });
     // Big tower campaigns read from blocks away: brighter than shop signs.
     gains[i] = e.gain * (s.zone === 'shaft' || s.zone === 'billboard' ? TOWER_AD_GAIN : 1);
     // A failing tube: a few neon boards and the odd fluorescent lightbox flicker.
     const flicker = !e.brand && rng() < (neon ? 0.12 : 0.03) ? 1 : 0;
-    params.set([e.atlas, rng(), 0, flicker], i * 4);
+    params.set([e.atlas, rng(), closes, flicker], i * 4);
     m.compose(new THREE.Vector3(...s.position), q.setFromAxisAngle(up, s.rotationY), new THREE.Vector3(...s.size));
     mesh.setMatrixAt(i, m);
   });
@@ -90,13 +103,15 @@ export function createSigns(layout: Layout, uniforms: SignUniforms) {
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
   const holo = createLettering(holos, uniforms, lights);
-  const lanterns = createLanterns(signs.filter((s) => s.kind === 'lantern'), lights);
+  const lanterns = createLanterns(signs.filter((s) => s.kind === 'lantern'), lights, closingTime);
+  // The environment captures precede the first per-camera detail update.
+  lanterns?.update(new THREE.Vector3(), Infinity, uniforms.uShopTime.value);
   const brackets = createBrackets(signs);
   return {
     mesh, holo, brackets: brackets?.mesh, floods: createFloods(signs, lights), lanterns: lanterns?.mesh, lights,
     updateDetail(eye: THREE.Vector3, scale: number) {
       brackets?.update(eye, scale);
-      lanterns?.update(eye, scale);
+      lanterns?.update(eye, scale, uniforms.uShopTime.value);
     },
   };
 }
@@ -289,7 +304,7 @@ type Part = { sign: Sign; center: number[]; scale: number[]; rot?: [number, numb
  * upright, one MeshBasic draw like the floodlight heads, so no new shader program). Their lacquer
  * caps and cords are boxes in the hardware draw (createBrackets).
  */
-function createLanterns(rows: Sign[], lights: SignLight[]) {
+function createLanterns(rows: Sign[], lights: SignLight[], closes: (s: Sign) => number) {
   if (!rows.length) return null;
   const bodies: Part[] = [];
   // Lit paper reads brighter than its pigment (x1.25; more washes it out to salmon in the grade).
@@ -303,7 +318,7 @@ function createLanterns(rows: Sign[], lights: SignLight[]) {
   material.name = 'sign-lanterns';
   const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), material, bodies.length);
   mesh.name = 'sign-lanterns';
-  return detailBatch(mesh, bodies);
+  return detailBatch(mesh, bodies, closes);
 }
 
 /**
@@ -312,11 +327,13 @@ function createLanterns(rows: Sign[], lights: SignLight[]) {
  * The initial full batch also supplies the two startup environment captures. Use distance
  * alone so the same lantern rows are available to the main and mirrored cameras.
  */
-function detailBatch(mesh: THREE.InstancedMesh, parts: Part[]) {
+function detailBatch(mesh: THREE.InstancedMesh, parts: Part[], closes?: (s: Sign) => number) {
   place(mesh, parts);
   const attr = mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const source = attr.array.slice();
-  const groups: { center: THREE.Vector3; range2: number; matrices: THREE.TypedArray; visible: boolean }[] = [];
+  const groups: { center: THREE.Vector3; range2: number; matrices: THREE.TypedArray; visible: boolean; closing: number; lit: boolean }[] = [];
+  const litPaper = new THREE.Color(1, 1, 1), darkPaper = new THREE.Color(0.12, 0.12, 0.12);
+  if (closes) mesh.setColorAt(0, litPaper);
   for (let i = 0; i < parts.length;) {
     const sign = parts[i].sign;
     const start = i;
@@ -325,27 +342,33 @@ function detailBatch(mesh: THREE.InstancedMesh, parts: Part[]) {
     const range = sign.legs !== undefined ? Infinity : sign.kind === 'lantern' ? 380 : 240;
     groups.push({
       center: new THREE.Vector3(...sign.position), range2: range * range,
-      matrices: source.subarray(start * 16, i * 16), visible: true,
+      matrices: source.subarray(start * 16, i * 16), visible: true, closing: closes?.(sign) ?? 101, lit: true,
     });
   }
-  function update(eye: THREE.Vector3, scale: number) {
+  function update(eye: THREE.Vector3, scale: number, time = 0) {
     let changed = false;
     for (const g of groups) {
       const visible = g.center.distanceToSquared(eye) <= g.range2 * scale * scale;
-      if (visible !== g.visible) changed = true;
+      const lit = time < g.closing;
+      if (visible !== g.visible || lit !== g.lit) changed = true;
       g.visible = visible;
+      g.lit = lit;
     }
     if (!changed) return;
     let offset = 0;
     for (const g of groups) {
       if (!g.visible) continue;
       attr.array.set(g.matrices, offset);
+      if (closes) {
+        for (let i = 0; i < g.matrices.length; i += 16) mesh.setColorAt((offset + i) / 16, g.lit ? litPaper : darkPaper);
+      }
       offset += g.matrices.length;
     }
     mesh.count = offset / 16;
     mesh.visible = offset > 0;
     attr.clearUpdateRanges();
     if (offset) {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       attr.addUpdateRange(0, offset);
       attr.needsUpdate = true;
     }
@@ -393,6 +416,7 @@ vGain = aGain;`);
       .replace('#include <common>', `#include <common>
 uniform float uTime;
 uniform float uSignGain;
+uniform float uShopTime;
 ${ATLAS_GLSL}
 flat varying float vGain;
 varying vec2 vSignUv;
@@ -407,9 +431,10 @@ if (vFace > 0.5) {
   fl = min(fl, 1.0);
   // Alpha is the emission mask, not opacity; the black around a sign is its dark case.
   diffuseColor.rgb = artwork.rgb * 0.65;
-  totalEmissiveRadiance += artwork.rgb * artwork.a * vGain * fl * uSignGain;
+  float trade = uShopTime < vParams.z ? 1.0 : 0.13;
+  totalEmissiveRadiance += artwork.rgb * artwork.a * vGain * fl * uSignGain * trade;
 }`);
   };
-  material.customProgramCacheKey = () => 'signs-v5';
+  material.customProgramCacheKey = () => 'signs-v6';
   return material;
 }

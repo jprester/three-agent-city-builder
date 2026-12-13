@@ -302,14 +302,27 @@ def _office(ctx, mb, W, D, H):
 
 
 def _shop(ctx, mb, W, D, H):
-    """Street-level tenants: stocked shelves, a food counter, or a repair bench."""
+    """Dress both side walls too, as the street camera usually looks along the glazing."""
     kind = ctx.p("kind", "convenience")
     white, wood = _mat(ctx, "interior_white"), _mat(ctx, "interior_wood")
     dark, steel = _mat(ctx, "metal_dark"), _mat(ctx, "interior_desk", 0.35)
     bits = [_mat(ctx, c) for c in ("paint_cream", "paint_salmon", "paint_blue", "paint_mint")]
-    _shell(mb, W, D, H, white, _mat(ctx, "interior_carpet"), white)
+    _shell(mb, W, D, H, dark if kind in ("arcade", "bar") else white, _mat(ctx, "interior_carpet"), white)
     shelf_h = ctx.p("shop_shelf_height", 2.3)
     stock_count = ctx.p("shop_stock_count", 14)
+    if kind in ("convenience", "noodle", "bar", "arcade"):
+        for x in (0, W - 0.06):
+            mb.box(x, x + 0.06, 0.02, D, 0, 1.04, wood if kind in ("noodle", "bar") else steel)
+            for i in range(6):
+                y = 0.22 + i * 0.59
+                # Vertical menu slips and a timber dado at the food counter. Other
+                # shops have framed, lit display panels facing into the room.
+                panel = wood if kind in ("noodle", "bar") else dark
+                mb.box(x, x + 0.06, y, y + 0.47, 1.29, 2.39, panel)
+                ink = bits[ctx.rng.randrange(len(bits))]
+                mb.box(x - 0.01, x + 0.07, y + 0.04, y + 0.43, 1.36, 2.32, ink)
+                for z in (1.51, 1.59, 2.12):
+                    mb.box(x - 0.02, x + 0.08, y + 0.1, y + 0.37, z, z + 0.04, panel)
     if kind == "convenience":
         # Back-wall shelving, an aisle gondola and checkout leave a visible path inside.
         for z in (0.35, 0.85, 1.35, 1.85, shelf_h):
@@ -335,6 +348,34 @@ def _shop(ctx, mb, W, D, H):
             mb.box(x, x + 0.8, D - 0.03, D, 1.45, 2.05, wood)
             for z in (1.55, 1.7, 1.85):
                 mb.box(x + 0.1, x + 0.65, D - 0.04, D - 0.03, z, z + 0.035, white)
+    elif kind == "arcade":
+        screens = [_mat(ctx, c, 0.4, c, ctx.p("screen_strength", 2.2))
+                   for c in ("tv_blue", "sign_red", "sign_amber", "paint_mint")]
+        for i, screen in enumerate(screens):
+            x = 0.18 + i * 0.97
+            mb.box(x, x + 0.87, 2.38, 3.32, 0, 2.32, dark)
+            mb.box(x + 0.09, x + 0.78, 2.35, 2.38, 1.09, 1.71, screen)
+            mb.box(x, x + 0.87, 2.03, 2.39, 0.85, 0.97, steel)
+            mb.box(x + 0.16, x + 0.21, 2.11, 2.16, 0.97, 1.12, screen)
+            mb.box(x, x + 0.87, 2.29, 2.38, 1.92, 2.21, screen)
+            _chair(mb, x + 0.2, 1.25, bits[i])
+    elif kind == "bar":
+        glow = _mat(ctx, "tungsten", 0.5, "sign_amber", ctx.p("bar_glow", 2.5))
+        mb.box(0.15, W - 0.65, 1.4, 2.08, 0, 1.1, wood)
+        mb.box(0.1, W - 0.6, 1.32, 2.12, 1.1, 1.19, steel)
+        for x in (0.32, 1.22, 2.12, 3.02):
+            _chair(mb, x, 0.55, dark)
+            mb.box(x + 0.16, x + 0.2, 1.7, 1.74, 2.34, H, dark)
+            mb.box(x, x + 0.36, 1.54, 1.9, 2.1, 2.35, glow)
+        for z in (0.9, 1.45, 2.0):
+            mb.box(0.2, W - 0.2, D - 0.45, D, z, z + 0.06, wood)
+            mb.box(0.2, W - 0.2, D - 0.1, D, z + 0.06, z + 0.23, glow)
+            for i in range(18):
+                x = 0.32 + i * 0.2
+                h = ctx.rng.uniform(0.19, 0.32)
+                bottle = ctx.rng.choice(bits + [dark])
+                mb.box(x, x + 0.11, D - 0.33, D - 0.2, z + 0.06, z + h, bottle)
+                mb.box(x + 0.03, x + 0.08, D - 0.29, D - 0.24, z + h, z + h + 0.1, bottle)
     else:  # repair: uneven towers of equipment and a lit workbench
         mb.box(0.2, W - 0.2, D - 1.1, D - 0.3, 0.75, 0.85, wood)
         for x in (0.3, W - 0.5):
@@ -356,7 +397,7 @@ def generate(ctx):
     """Build one room; returns nothing, the renderer frames it with the card camera."""
     W, D, H = ctx.p("width", 3.2), ctx.p("depth", 3.6), ctx.p("height", 2.7)
     mb = MeshBuilder(ctx.name)
-    if ctx.p("kind", "living") in ("convenience", "noodle", "repair"):
+    if ctx.p("kind", "living") in ("convenience", "noodle", "repair", "arcade", "bar"):
         _shop(ctx, mb, W, D, H)
     elif ctx.p("kind", "living") in OFFICE:
         _office(ctx, mb, W, D, H)

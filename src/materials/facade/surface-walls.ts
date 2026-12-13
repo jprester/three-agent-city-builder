@@ -1,5 +1,3 @@
-import { SHOP_SET } from './constants';
-
 // Surface branches of the if/else-if chain: windowed walls (T_RES, T_OFFICE, T_CURTAIN,
 // T_CAGE) through windowLayer, and the shopfront podium (T_PODIUM) with its room cards.
 export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T_OFFICE || fType == T_CURTAIN || fType == T_CAGE) {
@@ -50,13 +48,30 @@ export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T
   float x = fUv.x - sid * CELL_PODIUM.x;
   float s = fSeed * 31.7;
   float present = step(fHash(vec2(sid, s)), fFill);
-  int shopCard = min(int(fHash(vec2(sid, s + 8.2)) * float(${SHOP_SET.tiles.length})), ${SHOP_SET.tiles.length - 1});
-  int tenantKind = shopCard % 3;
+  // Unsigned side streets retain the original six-card procedural mix.
+  ivec2 side = SIDE_CARDS[min(int(fHash(vec2(sid, s + 8.2)) * float(SIDE_COUNT)), SIDE_COUNT - 1)];
+  int shopCard = side.x;
+  int tenantKind = side.y;
   // The scene is late at night: convenience stores stay open; workshops mostly close.
   float openShare = tenantKind == 0 ? 0.9 : (tenantKind == 1 ? 0.65 : 0.3) * mix(1.0, 0.5, uNight);
   float open = step(fHash(vec2(sid, s + 1.3)), openShare) * present;
   float hCol = fHash(vec2(sid, s + 2.1));
   vec3 shopCol = hCol < 0.5 ? P_FLUORESCENT : hCol < 0.85 ? P_TUNGSTEN : mix(P_FLUORESCENT, P_TV, 0.5);
+  float shopGain = mix(0.6, 1.15, fHash(vec2(sid, s + 7.2)));
+  if (vShops.x != 0.0) {
+    // Assign the whole fitted bay by its centre. No split panes or half shutters.
+    int units = vShops.w != 0.0 ? 4 : vShops.z != 0.0 ? 3 : vShops.y != 0.0 ? 2 : 1;
+    float width = max(vShopWidth * fWholeFit(vFace, CELL_PODIUM).x, 0.001);
+    int unit = clamp(int((sid + 0.5) * CELL_PODIUM.x * float(units) / width + 0.0001), 0, units - 1);
+    int code = int(vShops[unit]);
+    present = 1.0;
+    open = code > 0 && (uDay > 0.5 || uNight * 100.0 < float(code / 16)) ? 1.0 : 0.0;
+    if (code > 0) {
+      shopCard = code % 16 - 1;
+      shopCol = SHOP_LIGHTS[shopCard].rgb;
+      shopGain = SHOP_LIGHTS[shopCard].a;
+    }
+  }
   float pier = 1.0 - fBox(x, 0.3, CELL_PODIUM.x - 0.3, fFw.x);
   float glassMask = fBox(fUv.y, 0.15, 3.25, fFw.y) * (1.0 - pier) * present;
   float stock = mix(0.45, 1.0, smoothstep(0.3, 2.2, fUv.y)) * (0.8 + 0.2 * fNoise(vec2(x * 1.5 + s, fUv.y * 0.8)));
@@ -75,7 +90,7 @@ export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T
   shutter = mix(shutter, P_METAL, handle);
   fBase = mix(fBase, open > 0.5 ? P_GLASS : shutter, glassMask);
   vec3 shopRoom = interior(SHOP_BOX, SHOP_TILES[shopCard], vec2(x - 0.3, fUv.y - 0.15),
-                           fVt, SHOP_PX_M, fFw) * mix(vec3(1.0), shopCol, 0.4);
+                           fVt, SHOP_PX_M, fFw) * mix(vec3(1.0), shopCol, vShops.x != 0.0 ? 0.78 : 0.4);
   // Some entrances sit left of the display, others right, with a few double doors.
   float doorX = finish < 0.5 ? 1.55 : CELL_PODIUM.x - 1.55;
   float transom = mix(2.35, 2.8, fHash(vec2(sid, s + 5.1)));
@@ -84,7 +99,7 @@ export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T
   fBase = mix(fBase, P_METAL, shopFrame * glassMask);
   fEmit = glassMask * open * (shopRoom * (1.5 + stock) + shopCol * strip * 0.25)
         * (1.0 - shopFrame);
-  fEmit *= mix(0.6, 1.15, fHash(vec2(sid, s + 7.2)));
+  fEmit *= shopGain;
   fBase *= 1.0 - 0.4 * fBox(fUv.y, 3.35, 4.5, fFw.y);
   fRough = mix(fRough, open > 0.5 ? 0.2 : 0.6, glassMask);
   fMetal = (1.0 - open) * glassMask * 0.4;
