@@ -64,9 +64,10 @@ export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T
     float width = max(vShopWidth * fWholeFit(vFace, CELL_PODIUM).x, 0.001);
     int unit = clamp(int((sid + 0.5) * CELL_PODIUM.x * float(units) / width + 0.0001), 0, units - 1);
     int code = int(vShops[unit]);
-    present = 1.0;
-    open = code > 0 && (uDay > 0.5 || uNight * 100.0 < float(code / 16)) ? 1.0 : 0.0;
+    // A lobby or unlet unit (-1) keeps the procedural draw above: lit lobbies, some glass.
     if (code > 0) {
+      present = 1.0;
+      open = uDay > 0.5 || uNight * 100.0 < float(code / 16) ? 1.0 : 0.0;
       shopCard = code % 16 - 1;
       shopCol = SHOP_LIGHTS[shopCard].rgb;
       shopGain = SHOP_LIGHTS[shopCard].a;

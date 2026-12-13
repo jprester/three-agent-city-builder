@@ -4,27 +4,53 @@ import { weightedChoice } from './rng.mjs';
 import { r3 } from './util.mjs';
 
 /** Bend the sidewalk centreline behind each kiosk. The block is CCW, so the
- * left normal points toward the shops and away from the road. */
-export function passKiosks(points, kiosks, clearance) {
-  return points.flatMap((a, i) => {
-    const b = points[(i + 1) % points.length];
+ * left normal points toward the shops and away from the road. Kiosks closer together
+ * than `minGap` along one edge share a single detour, and a detour that reaches an edge's
+ * end moves that corner of the loop, so no kiosk is ever cut through. */
+export function passKiosks(points, kiosks, clearance, { maxRamp = 3, minGap = 1 } = {}) {
+  const n = points.length;
+  const edges = points.map((a, i) => {
+    const b = points[(i + 1) % n];
     const length = G.dist(a, b), along = G.norm(G.sub(b, a)), inward = G.perp(along);
-    const bends = [];
+    const spans = [];
     for (const { position: [x, , z], rotationY, fp: [halfWidth, halfDepth] } of kiosks) {
       // Only a kiosk on this edge faces directly away from the inward normal.
       if (G.dot(inward, [Math.sin(rotationY), Math.cos(rotationY)]) > -0.999) continue;
       const delta = G.sub([x, z], a);
       const s = G.dot(delta, along), offset = G.dot(delta, inward);
-      if (s <= 0 || s >= length || Math.abs(offset) >= halfDepth + clearance) continue;
       const reach = halfWidth + clearance;
-      const shift = offset + halfDepth + clearance;
-      // Approach and leave with a gentle turn. Keep the corners of the loop intact.
-      const ramp = Math.min(3, s - reach - 0.01, length - s - reach - 0.01);
-      if (ramp <= 0) continue;
-      bends.push([s - reach - ramp, 0], [s - reach, shift], [s + reach, shift], [s + reach + ramp, 0]);
+      if (s + reach <= 0 || s - reach >= length || Math.abs(offset) >= halfDepth + clearance) continue;
+      spans.push({ lo: s - reach, hi: s + reach, shift: offset + halfDepth + clearance });
     }
-    bends.sort((p, q) => p[0] - q[0]);
-    return [a, ...bends.map(([s, shift]) => G.add(G.add(a, G.mul(along, s)), G.mul(inward, shift)))];
+    // Overlapping or nearly touching detours merge into one, at the larger shift.
+    spans.sort((p, q) => p.lo - q.lo);
+    const merged = [];
+    for (const sp of spans) {
+      const last = merged[merged.length - 1];
+      if (last && sp.lo - last.hi < minGap) {
+        last.hi = Math.max(last.hi, sp.hi);
+        last.shift = Math.max(last.shift, sp.shift);
+      } else merged.push({ ...sp });
+    }
+    // A detour with no room to ramp in before a corner starts at the corner itself.
+    const head = merged[0]?.lo < minGap ? merged[0] : null;
+    const tail = merged[merged.length - 1]?.hi > length - minGap ? merged[merged.length - 1] : null;
+    return { a, along, inward, length, merged, head, tail };
+  });
+  const at = (e, s, shift) => G.add(G.add(e.a, G.mul(e.along, s)), G.mul(e.inward, shift));
+  return edges.flatMap((e, i) => {
+    const prev = edges[(i + n - 1) % n];
+    let corner = e.a;
+    if (e.head) corner = G.add(corner, G.mul(e.inward, e.head.shift));
+    if (prev.tail) corner = G.add(corner, G.mul(prev.inward, prev.tail.shift));
+    const out = [corner];
+    e.merged.forEach((sp, k) => {
+      const before = k === 0 ? sp.lo - 0.01 : (sp.lo - e.merged[k - 1].hi) / 2;
+      const after = k === e.merged.length - 1 ? e.length - sp.hi - 0.01 : (e.merged[k + 1].lo - sp.hi) / 2;
+      if (sp !== e.head) out.push(at(e, sp.lo - Math.min(maxRamp, before), 0), at(e, sp.lo, sp.shift));
+      if (sp !== e.tail) out.push(at(e, sp.hi, sp.shift), at(e, sp.hi + Math.min(maxRamp, after), 0));
+    });
+    return out;
   });
 }
 
