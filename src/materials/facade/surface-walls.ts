@@ -58,14 +58,24 @@ export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T
   float hCol = fHash(vec2(sid, s + 2.1));
   vec3 shopCol = hCol < 0.5 ? P_FLUORESCENT : hCol < 0.85 ? P_TUNGSTEN : mix(P_FLUORESCENT, P_TV, 0.5);
   float shopGain = mix(0.6, 1.15, fHash(vec2(sid, s + 7.2)));
+  bool tenant = false;
   if (vShops.x != 0.0) {
-    // Assign the whole fitted bay by its centre. No split panes or half shutters.
     int units = vShops.w != 0.0 ? 4 : vShops.z != 0.0 ? 3 : vShops.y != 0.0 ? 2 : 1;
-    float width = max(vShopWidth * fWholeFit(vFace, CELL_PODIUM).x, 0.001);
-    int unit = clamp(int((sid + 0.5) * CELL_PODIUM.x * float(units) / width + 0.0001), 0, units - 1);
-    int code = int(vShops[unit]);
+    int unit = -1;
+    if (vShopSide == 0.0) {
+      // Assign the whole fitted bay by its centre. No split panes or half shutters.
+      float width = max(vShopWidth * fWholeFit(vFace, CELL_PODIUM).x, 0.001);
+      unit = clamp(int((sid + 0.5) * CELL_PODIUM.x * float(units) / width + 0.0001), 0, units - 1);
+    } else {
+      // A side wall's u starts at the front corner on +X and ends there on -X: its bay at
+      // that corner shows the front's end unit, so a corner shop is one room on both faces.
+      float bays = max(floor(vFace.x * fWholeFit(vFace, CELL_PODIUM).x / CELL_PODIUM.x + 0.5), 1.0);
+      if (sid == (vShopSide > 0.0 ? 0.0 : bays - 1.0)) unit = vShopSide > 0.0 ? units - 1 : 0;
+    }
+    int code = unit >= 0 ? int(vShops[unit]) : -1;
     // A lobby or unlet unit (-1) keeps the procedural draw above: lit lobbies, some glass.
     if (code > 0) {
+      tenant = true;
       present = 1.0;
       open = uDay > 0.5 || uNight * 100.0 < float(code / 16) ? 1.0 : 0.0;
       shopCard = code % 16 - 1;
@@ -91,7 +101,7 @@ export const SURFACE_WALLS = /* glsl */ `} else if (fType == T_RES || fType == T
   shutter = mix(shutter, P_METAL, handle);
   fBase = mix(fBase, open > 0.5 ? P_GLASS : shutter, glassMask);
   vec3 shopRoom = interior(SHOP_BOX, SHOP_TILES[shopCard], vec2(x - 0.3, fUv.y - 0.15),
-                           fVt, SHOP_PX_M, fFw) * mix(vec3(1.0), shopCol, vShops.x != 0.0 ? 0.78 : 0.4);
+                           fVt, SHOP_PX_M, fFw) * mix(vec3(1.0), shopCol, tenant ? 0.78 : 0.4);
   // Some entrances sit left of the display, others right, with a few double doors.
   float doorX = finish < 0.5 ? 1.55 : CELL_PODIUM.x - 1.55;
   float transom = mix(2.35, 2.8, fHash(vec2(sid, s + 5.1)));
