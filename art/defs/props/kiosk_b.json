@@ -5,6 +5,9 @@
     "width": 2.0,
     "depth": 1.4,
     "height": 2.4,
-    "tint": 0.7
+    "tint": 0.7,
+    "tube": "sodium",
+    "stock_per_row": 6,
+    "shelf_rows": 2
   }
 }

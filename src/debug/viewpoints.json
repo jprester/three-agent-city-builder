@@ -3,6 +3,8 @@
   {"name": "canyon", "anchor": "hero", "position": [40, 1.7, 2.0], "target": [170, 26, -0.5], "t": 8},
   {"name": "storefront", "anchor": "hero", "position": [60, 1.7, 5.0], "target": [84, 3.6, 9.8]},
   {"name": "threshold", "anchor": "hero", "position": [84.5, 1.7, -6.8], "target": [90.9, 0.38, -9.5], "t": 2},
+  {"name": "kiosk", "anchor": "hero", "position": [33.45, 1.55, 2.8], "target": [34.1, 1.48, 7.24]},
+  {"name": "kiosk-side", "position": [-189.5, 1.6, -158.3], "target": [-191.308, 1.42, -161.845]},
   {"name": "shops", "anchor": "hero", "position": [21, 1.8, -0.5], "target": [22, 3.2, 9.5]},
   {"name": "shops-late", "anchor": "hero", "position": [21, 1.8, -0.5], "target": [22, 3.2, 9.5], "t": 600},
   {"name": "facade", "anchor": "hero", "position": [150, 11, -3.5], "target": [168, 19, 9.5]},

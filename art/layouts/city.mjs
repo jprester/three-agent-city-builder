@@ -20,7 +20,7 @@ import { buildWaterfront } from './lib/waterfront.mjs';
 import { buildFlythrough, buildSkyLanes, instanceBox, liftClear, sampleFlythrough } from './lib/paths.mjs';
 import { buildBridges } from './lib/bridges.mjs';
 import { buildMonorail, hitsEnvelope, hitsGround } from './lib/monorail.mjs';
-import { placeProps, plantParks } from './lib/street.mjs';
+import { passKiosks, placeProps, plantParks } from './lib/street.mjs';
 import { centroidOf, globToRegex, r3 } from './lib/util.mjs';
 import { mulberry32, weightedChoice } from './lib/rng.mjs';
 import { createSignPlacer, signParams } from './lib/signs.mjs';
@@ -75,7 +75,7 @@ const DEFAULTS = {
   waterfront: {},
   // Pedestrians: a loop down the middle of each downtown block's sidewalk (`inset` × the
   // edge's sidewalk width from the curb), one walker per `spacing` meters by district.
-  walkers: { inset: 0.5, spacing: { core: 5, towers: 8 } },
+  walkers: { inset: 0.5, kioskClearance: 0.72, spacing: { core: 5, towers: 8 } },
   // Buildings on the island blocks outside the city, on lots about `lot` meters wide;
   // `lotGap` leaves yards; the mix goes from `near` (city) to `far` (waterfront).
   fringe: {
@@ -456,6 +456,7 @@ export function generate({ params, seed, assets = {}, art = [] }) {
     .map((l) => ({ ...l, points: l.points.map((p) => p.map(r3)), stops: l.stops.map(([s, n, g, w]) => [r3(s), n, g, w]), speed: r3(l.speed), phase: r3(l.phase), length: r3(l.length) }));
   // Sidewalk loops for pedestrians (the runtime walks them; src/systems/vehicles.ts).
   const walkways = [];
+  const kiosks = props.filter((p) => P.props.kiosks.includes(p.asset));
   for (const b of blocks) {
     const spacing = P.walkers.spacing[b.district];
     if (!spacing) continue;
@@ -463,7 +464,11 @@ export function generate({ params, seed, assets = {}, art = [] }) {
     if (!pts) continue;
     const L = pts.reduce((s, p, k) => s + G.dist(p, pts[(k + 1) % pts.length]), 0);
     const count = Math.floor(L / spacing);
-    if (count > 0) walkways.push({ points: pts.map((p) => p.map(r3)), count });
+    if (count > 0) {
+      // Preserve the original crowd count and random stream when adding detours.
+      const route = passKiosks(pts, kiosks, P.walkers.kioskClearance);
+      walkways.push({ points: route.map((p) => p.map(r3)), count });
+    }
   }
   // Signal heads: one per signalled approach, on the right-hand curb at the stop line, facing
   // the approaching cars: [x, z, rotationY, junction cycle offset (0..1), phase].

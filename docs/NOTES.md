@@ -2017,3 +2017,20 @@ previews show the existing bay spacing and canopy profiles.
 
 Threshold took 219 draws at night and 215 by day. Canyon and storefront used 232 each,
 shops 199 and shops-late 198. All averaged 16.7 ms per frame.
+
+## Kiosk scale, 2026-12-13
+
+Reproduced the reported half-room beside a shutter at `?viewpoint=kiosk&t=12`. The two
+kiosk sizes now show a single counter, a till and two or three shallow shelves. The side
+view (`?viewpoint=kiosk-side&t=12`) shows the return wall hiding the ends of the racks.
+The first revision exposed umbrellas cutting through the shelf stock. The new routes
+clear the back wall. The cartons remain boxy, the labels are plain bands and the small
+stall is quite dark in the daytime shade. Checked both sets of Blender previews, front
+and corner inspection sheets, day and night close-ups, threshold, storefront and canyon.
+
+- Kiosk and side view used 201 and 153 draws at night, 197 and 149 by day. Threshold
+  used 219, storefront and canyon 232 each. All averaged 16.7 ms. The two night kiosk
+  shots each gained 29,240 triangles across both passes with no extra draws or programs.
+- Five-view perf reported 12.27–12.77 ms fast GPU, 0% late frames and up to 847 MB GPU
+  process. Flythrough peaks were 234 draws and 1,894,941 triangles on high and 135
+  draws and 837,363 triangles on low.

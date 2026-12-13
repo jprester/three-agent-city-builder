@@ -64,6 +64,22 @@ describe.each([def.seed, 1, 777])('city layout, seed %i', (seed) => {
     expect(bad.slice(0, 10)).toEqual([]);
   });
 
+  it('keeps walkers and their offset umbrella canopies out of kiosks', async () => {
+    const L = await get();
+    const kiosks = L.props!.filter((p) => p.asset.startsWith('props/kiosk_')).map(box);
+    expect(kiosks.length).toBeGreaterThan(0);
+    const crossings = [];
+    for (const { points } of L.walkways!) {
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        // Radius 0.55 m plus the distance from the walker to the umbrella centre.
+        const path = G.obb(G.lerp(a, b, 0.5), G.norm(G.sub(b, a)), G.dist(a, b) / 2, 0.7);
+        for (const kiosk of kiosks) if (G.obbOverlap(kiosk, path, 0)) crossings.push(kiosk.c);
+      }
+    }
+    expect(crossings).toEqual([]);
+  });
+
   it('parks deliveries off traffic lanes and clear of buildings, props and lamps', async () => {
     const L = await get(), parked = L.parked ?? [];
     expect(parked.length).toBeGreaterThan(0);

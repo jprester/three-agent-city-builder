@@ -3,6 +3,31 @@ import * as G from './geom.mjs';
 import { weightedChoice } from './rng.mjs';
 import { r3 } from './util.mjs';
 
+/** Bend the sidewalk centreline behind each kiosk. The block is CCW, so the
+ * left normal points toward the shops and away from the road. */
+export function passKiosks(points, kiosks, clearance) {
+  return points.flatMap((a, i) => {
+    const b = points[(i + 1) % points.length];
+    const length = G.dist(a, b), along = G.norm(G.sub(b, a)), inward = G.perp(along);
+    const bends = [];
+    for (const { position: [x, , z], rotationY, fp: [halfWidth, halfDepth] } of kiosks) {
+      // Only a kiosk on this edge faces directly away from the inward normal.
+      if (G.dot(inward, [Math.sin(rotationY), Math.cos(rotationY)]) > -0.999) continue;
+      const delta = G.sub([x, z], a);
+      const s = G.dot(delta, along), offset = G.dot(delta, inward);
+      if (s <= 0 || s >= length || Math.abs(offset) >= halfDepth + clearance) continue;
+      const reach = halfWidth + clearance;
+      const shift = offset + halfDepth + clearance;
+      // Approach and leave with a gentle turn. Keep the corners of the loop intact.
+      const ramp = Math.min(3, s - reach - 0.01, length - s - reach - 0.01);
+      if (ramp <= 0) continue;
+      bends.push([s - reach - ramp, 0], [s - reach, shift], [s + reach, shift], [s + reach + ramp, 0]);
+    }
+    bends.sort((p, q) => p[0] - q[0]);
+    return [a, ...bends.map(([s, shift]) => G.add(G.add(a, G.mul(along, s)), G.mul(inward, shift)))];
+  });
+}
+
 /**
  * Street furniture along every block edge that fronts a road: guardrails near junctions on
  * the curb, kiosks and small items (cabinets, bins, vents, bollards) spaced along the
